@@ -1,0 +1,43 @@
+name: Kurse holen und Website veröffentlichen
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Zeiten in UTC, werktags
+    - cron: '23 7,11,15,20 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: website
+  cancel-in-progress: false
+
+jobs:
+  website:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: ETF-Kurse holen
+        run: python3 skripte/kurse_holen.py
+      - name: Kurse speichern
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add seite/kurse.json
+          git diff --cached --quiet || git commit -m "Kurse aktualisiert"
+          git pull --rebase origin main
+          git push origin HEAD:main
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: seite
+      - uses: actions/deploy-pages@v5
+        id: deploy
